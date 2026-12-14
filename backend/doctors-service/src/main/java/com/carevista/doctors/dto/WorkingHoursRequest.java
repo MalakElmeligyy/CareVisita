@@ -1,0 +1,1 @@
+package com.carevista.doctors.dto; import jakarta.validation.Valid; import jakarta.validation.constraints.*; import java.time.*; import java.util.List; public record WorkingHoursRequest(@NotNull @Size(max=21) List<@Valid Period> workingHours){public record Period(@NotNull DayOfWeek dayOfWeek,@NotNull LocalTime startTime,@NotNull LocalTime endTime){}}

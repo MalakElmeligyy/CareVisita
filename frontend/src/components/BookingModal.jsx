@@ -48,6 +48,8 @@ function BookingModal({ doctor, slot, onClose, onBooked }) {
         doctorId: doctor.doctorId,
         startTime: slot.startTime,
         paymentMethod: method,
+        // Only the simulation outcome is sent. Card fields stay in the browser.
+        simulateFailure: online && card.number.replace(/\s/g, '') === '4000000000000002',
       })
       setResult(appointment)
       if (appointment.status === 'CONFIRMED') onBooked?.()
@@ -181,8 +183,7 @@ function BookingModal({ doctor, slot, onClose, onBooked }) {
       {online && (
         <div className="sim-card">
           <p className="sim-note">
-            This is a practice payment. No real money is moved and no card
-            details are stored or sent.
+            This is a practice payment. No real money is moved and card details are never stored or sent. Use test card 4000 0000 0000 0002 to simulate a declined payment; other card numbers simulate success.
           </p>
           <div className="form-grid">
             <div className="form-field span-2">

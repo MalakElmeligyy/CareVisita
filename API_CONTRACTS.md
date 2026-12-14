@@ -21,6 +21,8 @@ All four backend developers must follow this contract when implementing their se
 - Architecture: Microservices.
 - Backend technology: Java and Spring Boot.
 - Communication: HTTP/REST.
+- Service discovery: Eureka Server at port `8761`; all microservices and the API Gateway register as Eureka clients.
+- Routing: Spring Cloud Gateway uses `lb://` service IDs so backend instances are located through Eureka.
 - Data format: JSON.
 - Authentication: Spring Security and JWT.
 - API prefix: `/api`.
@@ -328,7 +330,7 @@ Rules:
 
 The doctor's name and login email are obtained from the associated User account.
 
-The doctor profile does not need a separate phone number.
+The doctor profile does not need a separate phone number. The profile creation endpoint receives `userId` and `fullName`; the service validates that the associated Users Service account exists, is active, and has the DOCTOR role, then stores the canonical name from that account.
 
 Each doctor must have exactly one specialization. A specialization can belong to multiple doctors.
 
@@ -526,8 +528,8 @@ Response example:
 The system must calculate availability using:
 - Doctor's working hours.
 - Doctor's vacations.
-- Existing confirmed appointments.
-- Existing patient appointments.
+- Existing confirmed appointments for the doctor.
+- Existing appointments for the logged-in patient when a patient JWT is supplied. The endpoint remains public for browsing, but a logged-in patient receives patient-specific slot availability.
 
 ## 4.4 Appointment endpoints
 
@@ -536,6 +538,7 @@ The system must calculate availability using:
 | POST | `/api/appointments` | PATIENT | Book appointment |
 | GET | `/api/appointments/me` | PATIENT | View own appointments |
 | GET | `/api/appointments/doctor/me` | DOCTOR | View assigned appointments |
+| GET | `/api/appointments/doctor/me/confirmed` | DOCTOR / Internal | Return confirmed appointments for schedule/vacation conflict checks |
 | GET | `/api/appointments/{id}` | Owner / ADMIN | View appointment details |
 | PATCH | `/api/appointments/{id}/cancel` | PATIENT | Cancel own appointment |
 | PATCH | `/api/appointments/{id}/reschedule` | PATIENT | Reschedule own appointment |
@@ -739,7 +742,7 @@ Patients must only access invoices associated with their own accounts.
 | GET | `/api/payments/{id}` | Owner / ADMIN | View payment details |
 | POST | `/api/payments/{id}/refund` | Internal | Process simulated refund |
 | PATCH | `/api/payments/{id}/record-cash` | ADMIN | Record cash payment as received |
-| GET | `/api/admin/billing` | ADMIN | View billing records |
+| GET | `/api/admin/billing` | ADMIN | View payment ledger records (paymentId, appointmentId, method, amount, status, paidAt, refundedAt) |
 
 ## 5.8 Initiate payment
 
@@ -749,16 +752,20 @@ Endpoint: `/api/payments`
 
 Access: Internal request from Appointments Service.
 
-Request:
+Request (internal Appointments Service call; the extra snapshot fields are required so Billing can create the invoice without accessing another service's database):
 
 ```json
 {
   "appointmentId": 15,
-  "paymentMethod": "SIMULATED_ONLINE"
+  "paymentMethod": "SIMULATED_ONLINE",
+  "patientId": 5,
+  "doctorId": 1,
+  "amount": 500.00,
+  "simulateFailure": false
 }
 ```
 
-Response example:
+Internal calls must include `X-Internal-Service-Key`. `simulateFailure` is an optional test switch for exercising the failed simulated-payment path; normal booking leaves it false. Response example:
 
 ```json
 {

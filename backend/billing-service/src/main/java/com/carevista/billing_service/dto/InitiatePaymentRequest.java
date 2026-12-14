@@ -27,6 +27,10 @@ public class InitiatePaymentRequest {
             message = "Amount must be greater than zero"
     )
     private BigDecimal amount;
+    private Boolean simulateFailure = false;
+
+    public Boolean getSimulateFailure(){return simulateFailure;}
+    public void setSimulateFailure(Boolean value){this.simulateFailure=value;}
 
     public Long getAppointmentId() {
         return appointmentId;

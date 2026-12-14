@@ -1,0 +1,4 @@
+CREATE DATABASE IF NOT EXISTS carevista_users;
+CREATE DATABASE IF NOT EXISTS carevista_doctors;
+CREATE DATABASE IF NOT EXISTS carevista_appointments;
+CREATE DATABASE IF NOT EXISTS carevista_billing;

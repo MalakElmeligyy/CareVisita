@@ -2,7 +2,6 @@ package com.carevista.appointments.security;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -24,7 +23,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                                    @Value("${app.jwt.user-id-claim}") String userClaim,
                                    @Value("${app.jwt.role-claim}") String roleClaim,
                                    @Value("${app.jwt.doctor-id-claim}") String doctorClaim) {
-        this.key=Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret));
+        this.key=Keys.hmacShaKeyFor(secret.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         this.userClaim=userClaim; this.roleClaim=roleClaim; this.doctorClaim=doctorClaim;
     }
     @Override protected void doFilterInternal(HttpServletRequest request,HttpServletResponse response,FilterChain chain)

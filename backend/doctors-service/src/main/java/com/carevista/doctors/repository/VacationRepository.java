@@ -1,0 +1,1 @@
+package com.carevista.doctors.repository; import com.carevista.doctors.model.Vacation; import org.springframework.data.jpa.repository.JpaRepository; import java.util.*; import java.time.*;  public interface VacationRepository extends JpaRepository<Vacation,Long> { List<Vacation> findByDoctorDoctorIdAndEndDateGreaterThanEqualOrderByStartDate(Long doctorId, LocalDate date); }

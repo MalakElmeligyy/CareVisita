@@ -1,0 +1,1 @@
+package com.carevista.doctors.repository; import com.carevista.doctors.model.Specialization; import org.springframework.data.jpa.repository.JpaRepository;  public interface SpecializationRepository extends JpaRepository<Specialization,Long> {  }

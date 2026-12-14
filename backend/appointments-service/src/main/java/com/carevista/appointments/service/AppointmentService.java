@@ -60,9 +60,11 @@ public class AppointmentService {
     private boolean isVacation(Long doctorId,LocalDate date){
         return doctors.getVacations(doctorId).stream().anyMatch(v->!date.isBefore(v.startDate()) && !date.isAfter(v.endDate()));
     }
-    public List<SlotResponse> availableSlots(Long doctorId,LocalDate date){
+    public List<SlotResponse> availableSlots(Long doctorId,LocalDate date,CurrentUser currentUser){
         DoctorProfileDto d=doctors.getDoctor(doctorId);
         if(d==null || !Boolean.TRUE.equals(d.active())) throw new BusinessException(HttpStatus.NOT_FOUND,"Active doctor not found");
+        UserDto doctorAccount=users.getUser(d.userId());
+        if(doctorAccount==null||!Boolean.TRUE.equals(doctorAccount.active())||!"DOCTOR".equals(doctorAccount.role())) throw new BusinessException(HttpStatus.NOT_FOUND,"Active doctor not found");
         if(date.isBefore(LocalDate.now())) throw new BusinessException(HttpStatus.BAD_REQUEST,"Date cannot be in the past");
         if(isVacation(doctorId,date)) return List.of();
         List<SlotResponse> slots=new ArrayList<>();
@@ -71,7 +73,8 @@ public class AppointmentService {
             LocalDateTime t=LocalDateTime.of(date,h.startTime()), close=LocalDateTime.of(date,h.endTime());
             while(!t.plusMinutes(DURATION_MINUTES).isAfter(close)){
                 LocalDateTime e=end(t);
-                boolean available=t.isAfter(LocalDateTime.now()) && !repo.doctorHasConflict(doctorId,t,e);
+                boolean patientConflict=currentUser!=null&&"PATIENT".equals(currentUser.role())&&repo.patientHasConflict(currentUser.userId(),t,e);
+                boolean available=t.isAfter(LocalDateTime.now()) && !repo.doctorHasConflict(doctorId,t,e) && !patientConflict;
                 slots.add(new SlotResponse(t,e,available)); t=t.plusMinutes(DURATION_MINUTES);
             }
         }
@@ -100,11 +103,11 @@ public class AppointmentService {
         DoctorProfileDto doctor = doctors.getDoctor(req.doctorId());
 
         if (doctor == null || !Boolean.TRUE.equals(doctor.active())) {
-            throw new BusinessException(
-                    HttpStatus.NOT_FOUND,
-                    "Active doctor not found"
-            );
+            throw new BusinessException(HttpStatus.NOT_FOUND,"Active doctor not found");
         }
+        UserDto doctorAccount=users.getUser(doctor.userId());
+        if(doctorAccount==null||!Boolean.TRUE.equals(doctorAccount.active())||!"DOCTOR".equals(doctorAccount.role()))
+            throw new BusinessException(HttpStatus.NOT_FOUND,"The selected doctor is not currently available");
 
         // 4. Validate the requested appointment slot.
         validateSlot(
@@ -136,7 +139,11 @@ public class AppointmentService {
         PaymentResponse p = billing.initiate(
                 new PaymentRequest(
                         a.getAppointmentId(),
-                        req.paymentMethod()
+                        req.paymentMethod(),
+                        user.userId(),
+                        req.doctorId(),
+                        doctor.consultationFee(),
+                        req.simulateFailure()
                 )
         );
 
@@ -156,7 +163,7 @@ public class AppointmentService {
 
             if (!"PAID".equals(p.status())) {
                 // Do not confirm an appointment if online payment failed.
-                a.setStatus(AppointmentStatus.PENDING);
+                a.setStatus(AppointmentStatus.CANCELLED);
                 repo.save(a);
 
                 return response(a);
@@ -259,15 +266,12 @@ public class AppointmentService {
         a.setStatus(AppointmentStatus.COMPLETED);return response(repo.save(a));
     }
     public List<AppointmentResponse> all(CurrentUser user){ensureAdmin(user);return repo.findAllByOrderByStartTimeDesc().stream().map(this::response).toList();}
-    public boolean reviewEligibility(Long appointmentId,Long patientId){
-        Appointment a=get(appointmentId);return a.getPatientId().equals(patientId)&&a.getStatus()==AppointmentStatus.COMPLETED;
+    public boolean reviewEligibility(Long appointmentId,Long patientId,Long doctorId){
+        Appointment a=get(appointmentId);return a.getPatientId().equals(patientId)&&a.getDoctorId().equals(doctorId)&&a.getStatus()==AppointmentStatus.COMPLETED;
     }
-    public boolean reviewEligibilityForDoctor(
-            CurrentUser user,
-            Long appointmentId,
-            Long patientId
-    ) {
+    public boolean reviewEligibilityForDoctor(CurrentUser user,Long appointmentId,Long patientId,Long doctorId) {
+        if ("PATIENT".equals(user.role())) { if (!user.userId().equals(patientId)) throw new BusinessException(HttpStatus.FORBIDDEN,"You can only verify your own appointment"); return reviewEligibility(appointmentId,patientId,doctorId); }
         ensureDoctor(user);
-        return reviewEligibility(appointmentId, patientId);
+        return reviewEligibility(appointmentId,patientId,doctorId);
     }
 }

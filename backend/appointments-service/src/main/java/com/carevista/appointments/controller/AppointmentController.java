@@ -17,7 +17,8 @@ public class AppointmentController {
     public AppointmentController(AppointmentService service){this.service=service;}
     @GetMapping("/available-slots")
     public List<SlotResponse> slots(@RequestParam Long doctorId,
-                                    @RequestParam @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate date){return service.availableSlots(doctorId,date);}
+                                    @RequestParam @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate date,
+                                    @AuthenticationPrincipal CurrentUser user){return service.availableSlots(doctorId,date,user);}
     @PostMapping @ResponseStatus(HttpStatus.CREATED)
     public AppointmentResponse book(@AuthenticationPrincipal CurrentUser user,@Valid @RequestBody BookingRequest request){return service.book(user,request);}
     @GetMapping("/me")
@@ -34,11 +35,14 @@ public class AppointmentController {
     public AppointmentResponse complete(@AuthenticationPrincipal CurrentUser user,@PathVariable Long id){return service.complete(user,id);}
     @GetMapping
     public List<AppointmentResponse> all(@AuthenticationPrincipal CurrentUser user){return service.all(user);}
+    @GetMapping("/doctor/me/confirmed")
+    public List<AppointmentResponse> doctorConfirmed(@AuthenticationPrincipal CurrentUser user){return service.doctorAppointments(user).stream().filter(a -> a.status()==com.carevista.appointments.model.AppointmentStatus.CONFIRMED).toList();}
     @GetMapping("/{id}/review-eligibility")
     public boolean reviewEligibility(
             @AuthenticationPrincipal CurrentUser user,
             @PathVariable Long id,
-            @RequestParam Long patientId
+            @RequestParam Long patientId,
+            @RequestParam Long doctorId
     ) {
-        return service.reviewEligibilityForDoctor(user, id, patientId);
+        return service.reviewEligibilityForDoctor(user, id, patientId, doctorId);
     }}

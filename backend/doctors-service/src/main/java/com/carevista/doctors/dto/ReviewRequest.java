@@ -1,0 +1,1 @@
+package com.carevista.doctors.dto; import jakarta.validation.constraints.*; public record ReviewRequest(@NotNull Long appointmentId,@NotNull Long doctorId,@Min(1) @Max(5) int rating,@Size(max=1200) String comment) {}

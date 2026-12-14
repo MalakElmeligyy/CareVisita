@@ -1,0 +1,1 @@
+package com.carevista.doctors.dto; import jakarta.validation.constraints.*; import java.time.LocalDate; public record VacationRequest(@NotNull LocalDate startDate,@NotNull LocalDate endDate,@Size(max=120) String reason) {}

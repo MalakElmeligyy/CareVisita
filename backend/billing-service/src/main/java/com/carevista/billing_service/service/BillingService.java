@@ -154,8 +154,11 @@ public class BillingService {
 			payment.setStatus(PaymentStatus.PENDING);
 			invoice.setStatus(InvoiceStatus.UNPAID);
 
-		} else {
-
+		} else if (Boolean.TRUE.equals(request.getSimulateFailure())) {
+            payment.setStatus(PaymentStatus.FAILED);
+            payment.setPaidAt(null);
+            invoice.setStatus(InvoiceStatus.UNPAID);
+        } else {
 			payment.setStatus(PaymentStatus.PAID);
 			payment.setPaidAt(LocalDateTime.now());
 			invoice.setStatus(InvoiceStatus.PAID);
@@ -235,12 +238,14 @@ public class BillingService {
 				);
 
 		if (payment.getStatus() == PaymentStatus.REFUNDED) {
-
-			throw new ResponseStatusException(
-					HttpStatus.CONFLICT,
-					"Payment has already been refunded"
-			);
+			throw new ResponseStatusException(HttpStatus.CONFLICT,"Payment has already been refunded");
 		}
+        if (payment.getMethod()==PaymentMethod.SIMULATED_ONLINE && payment.getStatus()==PaymentStatus.PENDING) {
+            payment.setStatus(PaymentStatus.CANCELLED);
+            Invoice pendingInvoice=invoiceRepository.findById(payment.getInvoiceId()).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Related invoice not found"));
+            pendingInvoice.setStatus(InvoiceStatus.CANCELLED); invoiceRepository.save(pendingInvoice);
+            return toPaymentResponse(paymentRepository.save(payment));
+        }
 
 		if (payment.getMethod() !=
 				PaymentMethod.SIMULATED_ONLINE ||
@@ -354,13 +359,13 @@ public class BillingService {
 		return toPaymentResponse(payment);
 	}
 
-	// Get All Billing Invoices
-	public List<InvoiceResponse> getAllBillingInvoices() {
+	// Admin billing view is a payment ledger because cash recording operates on payment IDs.
+	public List<PaymentResponse> getAllPayments() {
+		return paymentRepository.findAll().stream().map(this::toPaymentResponse).toList();
+	}
 
-		return invoiceRepository.findAll()
-				.stream()
-				.map(this::toInvoiceResponse)
-				.toList();
+	public List<InvoiceResponse> getAllBillingInvoices() {
+		return invoiceRepository.findAll().stream().map(this::toInvoiceResponse).toList();
 	}
 
 	// Invoice Mapper

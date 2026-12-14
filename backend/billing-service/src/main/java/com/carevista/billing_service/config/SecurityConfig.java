@@ -1,18 +1,2 @@
-package com.carevista.billing_service.config;
+package com.carevista.billing_service.config; import com.carevista.billing_service.security.JwtFilter; import org.springframework.context.annotation.*; import org.springframework.boot.web.servlet.FilterRegistrationBean; import org.springframework.http.HttpMethod; import org.springframework.security.config.annotation.web.builders.HttpSecurity; import org.springframework.security.config.http.SessionCreationPolicy; import org.springframework.security.web.*; import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter; @Configuration public class SecurityConfig {@Bean FilterRegistrationBean<JwtFilter> jwtFilterRegistration(JwtFilter jwt){FilterRegistrationBean<JwtFilter> r=new FilterRegistrationBean<>(jwt);r.setEnabled(false);return r;} @Bean SecurityFilterChain filterChain(HttpSecurity http,JwtFilter jwt)throws Exception{return http.csrf(c->c.disable()).sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS)).exceptionHandling(e->e.authenticationEntryPoint((q,r,x)->r.sendError(401)).accessDeniedHandler((q,r,x)->r.setStatus(403))).authorizeHttpRequests(a->a.requestMatchers("/actuator/health").permitAll().requestMatchers(HttpMethod.POST,"/api/payments","/api/payments/*/refund").permitAll().requestMatchers("/api/admin/**","/api/payments/*/record-cash").hasRole("ADMIN").requestMatchers("/api/invoices/**","/api/payments/**").hasAnyRole("PATIENT","ADMIN").anyRequest().authenticated()).addFilterBefore(jwt,UsernamePasswordAuthenticationFilter.class).build();}}
 
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
-import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.web.SecurityFilterChain;
-
-@Configuration
-public class SecurityConfig {
-
-    @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-        http
-                .csrf(csrf -> csrf.disable())
-                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
-        return http.build();
-    }
-}

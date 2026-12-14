@@ -1,3 +1,1 @@
-package com.carevista.appointments.dto;
-import com.carevista.appointments.model.PaymentMethod;
-public record PaymentRequest(Long appointmentId, PaymentMethod paymentMethod) {}
+package com.carevista.appointments.dto; import com.carevista.appointments.model.PaymentMethod; import java.math.BigDecimal; public record PaymentRequest(Long appointmentId,PaymentMethod paymentMethod,Long patientId,Long doctorId,BigDecimal amount,boolean simulateFailure) {}
