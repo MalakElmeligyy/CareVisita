@@ -1,0 +1,1 @@
+package com.carevista.doctors.repository; import com.carevista.doctors.model.DoctorProfile; import org.springframework.data.jpa.repository.JpaRepository; import java.util.*; import java.time.*;  public interface DoctorProfileRepository extends JpaRepository<DoctorProfile,Long> { Optional<DoctorProfile> findByUserId(Long userId); List<DoctorProfile> findByActiveTrue(); }

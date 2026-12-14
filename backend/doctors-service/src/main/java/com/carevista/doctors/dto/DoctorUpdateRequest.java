@@ -1,0 +1,1 @@
+package com.carevista.doctors.dto; import jakarta.validation.constraints.*; import java.math.BigDecimal; public record DoctorUpdateRequest(@NotNull Long specializationId,@NotNull @DecimalMin("0.01") BigDecimal consultationFee,@Size(max=2000) String bio,Boolean active) {}

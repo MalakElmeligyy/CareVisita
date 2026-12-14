@@ -1,0 +1,100 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: carevista-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-rootpassword}
+    ports:
+      - "3306:3306"
+    volumes:
+      - carevista_mysql_data:/var/lib/mysql
+      - ./database/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${DB_PASSWORD:-rootpassword}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  eureka-server:
+    build: ./backend/eureka-server
+    container_name: carevista-eureka
+    ports: ["8761:8761"]
+
+  users-service:
+    build: ./backend/users-service
+    environment: &backend-env
+      DB_URL: jdbc:mysql://mysql:3306/carevista_users?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      DB_USERNAME: root
+      DB_PASSWORD: ${DB_PASSWORD:-rootpassword}
+      JWT_SECRET: ${JWT_SECRET:-CareVista-Local-Dev-Secret-2026-Change-Me-32Bytes!}
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-carevista-internal-local-key}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@carevista.local}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin123!}
+      SEED_ADMIN: "true"
+      EUREKA_URL: http://eureka-server:8761/eureka/
+    depends_on:
+      mysql: { condition: service_healthy }
+      eureka-server: { condition: service_started }
+    ports: ["8081:8081"]
+
+  doctors-service:
+    build: ./backend/doctors-service
+    environment:
+      <<: *backend-env
+      DB_URL: jdbc:mysql://mysql:3306/carevista_doctors?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      APPOINTMENTS_SERVICE_URL: http://appointments-service:8083
+      USERS_SERVICE_URL: http://users-service:8081
+    depends_on:
+      mysql: { condition: service_healthy }
+      eureka-server: { condition: service_started }
+    ports: ["8082:8082"]
+
+  appointments-service:
+    build: ./backend/appointments-service
+    environment:
+      <<: *backend-env
+      DB_URL: jdbc:mysql://mysql:3306/carevista_appointments?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      USERS_SERVICE_URL: http://users-service:8081
+      DOCTORS_SERVICE_URL: http://doctors-service:8082
+      BILLING_SERVICE_URL: http://billing-service:8084
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-carevista-internal-local-key}
+    depends_on:
+      mysql: { condition: service_healthy }
+      eureka-server: { condition: service_started }
+    ports: ["8083:8083"]
+
+  billing-service:
+    build: ./backend/billing-service
+    environment:
+      <<: *backend-env
+      DB_URL: jdbc:mysql://mysql:3306/carevista_billing?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-carevista-internal-local-key}
+    depends_on:
+      mysql: { condition: service_healthy }
+      eureka-server: { condition: service_started }
+    ports: ["8084:8084"]
+
+  api-gateway:
+    build: ./backend/api-gateway
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka/
+      FRONTEND_ORIGIN: http://localhost:5173
+    depends_on:
+      eureka-server: { condition: service_started }
+      users-service: { condition: service_started }
+      doctors-service: { condition: service_started }
+      appointments-service: { condition: service_started }
+      billing-service: { condition: service_started }
+    ports: ["8085:8080"]
+
+  frontend:
+    build: ./frontend
+    container_name: carevista-frontend
+    environment:
+      VITE_API_BASE_URL: http://localhost:8085/api
+    depends_on:
+      - api-gateway
+    ports: ["5173:5173"]
+
+volumes:
+  carevista_mysql_data:

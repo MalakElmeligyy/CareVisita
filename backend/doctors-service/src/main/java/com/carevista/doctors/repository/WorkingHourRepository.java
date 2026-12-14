@@ -1,0 +1,1 @@
+package com.carevista.doctors.repository; import com.carevista.doctors.model.WorkingHour; import org.springframework.data.jpa.repository.JpaRepository; import java.util.*; import java.time.*;  public interface WorkingHourRepository extends JpaRepository<WorkingHour,Long> { List<WorkingHour> findByDoctorDoctorId(Long doctorId); }
